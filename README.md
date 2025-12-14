@@ -1,22 +1,29 @@
 # AutoDocCommittee
 
-AI-powered document refinement using the **Boardroom Pattern** - a multi-agent system where Writer and Critic agents collaborate to polish your documents.
+AI-powered document refinement using the **Boardroom Pattern** - a multi-agent system where a Writer and 4 specialist Critics collaborate to polish your documents.
 
 ## Overview
 
-AutoDocCommittee uses a LangGraph-based workflow where:
+AutoDocCommittee uses a LangGraph-based workflow with a **Committee of Expert Critics**:
 - **The Writer** refines and polishes your content for clarity and impact
-- **The Critic** ruthlessly evaluates the draft and provides scored feedback
-- They iterate up to 3 times until quality threshold (8/10) is reached
+- **4 Specialist Critics** evaluate from different perspectives:
+  - **Venture Capitalist**: Business viability, market opportunity, ROI
+  - **Logical Fallacy Expert**: Argument quality, reasoning, evidence
+  - **Product Manager**: User focus, clarity, actionability
+  - **Principal SWE**: Technical feasibility, accuracy, scalability
+- **The Synthesizer** aggregates feedback and determines consensus
+- They iterate up to 3 times until majority consensus (3+ critics score >= 8/10)
 
 ## Architecture
 
 ```
-Document → Writer → Critic → [Score >= 8?]
-                ↑              |
-                └──── [No] ────┘
-                      [Yes] → Polished Document
+Document → Writer → VC Critic → LF Critic → PM Critic → SWE Critic → Synthesizer
+                ↑                                                          |
+                └──────────────── [Majority Pass?] ─────────────────────┘
+                                  [Majority Fail] → Prioritized Feedback
 ```
+
+**Consensus Logic**: Continue refinement if 2+ critics score < 8 (majority fail)
 
 ## Setup
 
@@ -161,13 +168,40 @@ Our organization faces a critical...
 
 Use `--quiet` to suppress streaming for scripted usage.
 
+## The Committee Members
+
+### 🎯 Specialist Critics
+
+| Role | Focus | Evaluation Criteria |
+|------|-------|---------------------|
+| **Venture Capitalist** | Business viability | Market size, competitive moat, scalability, ROI potential, business model clarity |
+| **Logical Fallacy Expert** | Argument quality | Logical consistency, evidence quality, reasoning gaps, unsupported claims, cause-and-effect |
+| **Product Manager** | User/product focus | Clarity, user value, actionability, prioritization, measurability |
+| **Principal SWE** | Technical accuracy | Feasibility, implementation details, scalability, technical debt, architecture soundness |
+
+### 🤝 The Synthesizer
+
+The Synthesizer Agent:
+1. Collects feedback from all 4 critics
+2. **Counts votes**: How many critics scored < 8?
+3. **Extracts priority issues**: Picks 3-5 most critical points
+4. **Makes decision**:
+   - **2+ critics fail** → Continue refinement with prioritized feedback
+   - **3+ critics pass** → Quality threshold met, finalize document
+
 ## How It Works
 
-1. **Initial Polish**: The Writer takes your document and creates an improved first draft
-2. **Critique**: The Critic scores the draft (1-10) and lists specific flaws
-3. **Refinement**: If score < 8 and iterations < 3, the Writer addresses the feedback
-4. **Loop**: Steps 2-3 repeat until quality threshold or max iterations reached
-5. **Output**: Final polished document
+1. **Initial Draft**: The Writer creates a polished first draft from your original document
+2. **Committee Review**: 4 specialist critics evaluate in sequence:
+   - VC Critic assesses business viability
+   - Logical Fallacy Expert checks reasoning quality
+   - PM Critic evaluates user focus and clarity
+   - Principal SWE checks technical accuracy
+3. **Synthesis**: The Synthesizer aggregates feedback and counts votes
+4. **Decision**: 
+   - If 2+ critics score < 8 (majority fail) → Writer refines based on prioritized feedback
+   - If 3+ critics score >= 8 (majority pass) → Document is finalized
+5. **Iteration**: Repeat steps 2-4 until consensus or max 3 iterations
 
 ## Example
 

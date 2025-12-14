@@ -7,7 +7,14 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from dotenv import load_dotenv
 
 from .state import DocumentState
-from .prompts import WRITER_SYSTEM_PROMPT, CRITIC_SYSTEM_PROMPT
+from .prompts import (
+    WRITER_SYSTEM_PROMPT,
+    VC_CRITIC_PROMPT,
+    LF_CRITIC_PROMPT,
+    PM_CRITIC_PROMPT,
+    SWE_CRITIC_PROMPT,
+    SYNTHESIZER_PROMPT
+)
 
 # Load environment variables
 load_dotenv(os.path.join(os.path.dirname(__file__), 'env', '.env'))
@@ -46,22 +53,22 @@ def writer_node(state: DocumentState) -> dict:
     The Writer node generates or refines the document draft.
     
     On first iteration: Polishes the original content.
-    On subsequent iterations: Refines based on critique feedback.
+    On subsequent iterations: Refines based on synthesized committee feedback.
     """
     quiet = state.get('quiet', False)
     
-    if state.get('critique'):
-        # Refine based on critique
+    if state.get('synthesized_feedback'):
+        # Refine based on committee's synthesized feedback
         prompt = f"""Here is the current draft:
 
 {state['current_draft']}
 
-The Critic has provided the following feedback:
+The Committee has provided the following synthesized feedback:
 
-{state['critique']}
+{state['synthesized_feedback']}
 
-Please revise the draft to address all the feedback points. Maintain the core message while improving quality."""
-        status_msg = "[Writer] Refining based on feedback..."
+Please revise the draft to address all the priority feedback points. Maintain the core message while improving quality."""
+        status_msg = "[Writer] Refining based on committee feedback..."
     else:
         # First pass - polish the original
         prompt = f"""Here is a document that needs to be polished and refined:
@@ -106,6 +113,197 @@ Maintain the core message and intent while elevating the quality."""
         "revision_count": state['revision_count'] + 1
     }
 
+
+# ============================================================================
+# SPECIALIST CRITIC NODES
+# ============================================================================
+
+def vc_critic_node(state: DocumentState) -> dict:
+    """
+    Venture Capitalist critic - evaluates business viability.
+    """
+    quiet = state.get('quiet', False)
+    
+    if not quiet:
+        print("\n[VC Critic] Evaluating business viability...", file=sys.stderr, flush=True)
+    
+    prompt = f"""Please evaluate the following document from a business/investment perspective:
+
+{state['current_draft']}
+
+Assess market opportunity, competitive advantage, scalability, and business model clarity."""
+    
+    response = llm.invoke([
+        SystemMessage(content=VC_CRITIC_PROMPT),
+        HumanMessage(content=prompt)
+    ])
+    
+    score = _extract_score(response.content)
+    
+    if not quiet:
+        print(f"[VC Critic] Score: {score}/10", file=sys.stderr)
+    
+    return {
+        "vc_critique": response.content,
+        "vc_score": score
+    }
+
+
+def lf_critic_node(state: DocumentState) -> dict:
+    """
+    Logical Fallacy Expert - evaluates argument quality and reasoning.
+    """
+    quiet = state.get('quiet', False)
+    
+    if not quiet:
+        print("\n[Logical Fallacy Expert] Evaluating reasoning...", file=sys.stderr, flush=True)
+    
+    prompt = f"""Please evaluate the following document for logical consistency and argument quality:
+
+{state['current_draft']}
+
+Identify any logical fallacies, unsupported claims, or flawed reasoning."""
+    
+    response = llm.invoke([
+        SystemMessage(content=LF_CRITIC_PROMPT),
+        HumanMessage(content=prompt)
+    ])
+    
+    score = _extract_score(response.content)
+    
+    if not quiet:
+        print(f"[Logical Fallacy Expert] Score: {score}/10", file=sys.stderr)
+    
+    return {
+        "lf_critique": response.content,
+        "lf_score": score
+    }
+
+
+def pm_critic_node(state: DocumentState) -> dict:
+    """
+    Product Manager critic - evaluates clarity, user focus, and actionability.
+    """
+    quiet = state.get('quiet', False)
+    
+    if not quiet:
+        print("\n[PM Critic] Evaluating product clarity...", file=sys.stderr, flush=True)
+    
+    prompt = f"""Please evaluate the following document from a product management perspective:
+
+{state['current_draft']}
+
+Assess clarity, user value, actionability, prioritization, and measurability."""
+    
+    response = llm.invoke([
+        SystemMessage(content=PM_CRITIC_PROMPT),
+        HumanMessage(content=prompt)
+    ])
+    
+    score = _extract_score(response.content)
+    
+    if not quiet:
+        print(f"[PM Critic] Score: {score}/10", file=sys.stderr)
+    
+    return {
+        "pm_critique": response.content,
+        "pm_score": score
+    }
+
+
+def swe_critic_node(state: DocumentState) -> dict:
+    """
+    Principal SWE critic - evaluates technical accuracy and feasibility.
+    """
+    quiet = state.get('quiet', False)
+    
+    if not quiet:
+        print("\n[Principal SWE] Evaluating technical feasibility...", file=sys.stderr, flush=True)
+    
+    prompt = f"""Please evaluate the following document from a technical/engineering perspective:
+
+{state['current_draft']}
+
+Assess technical feasibility, implementation accuracy, scalability, and architecture soundness."""
+    
+    response = llm.invoke([
+        SystemMessage(content=SWE_CRITIC_PROMPT),
+        HumanMessage(content=prompt)
+    ])
+    
+    score = _extract_score(response.content)
+    
+    if not quiet:
+        print(f"[Principal SWE] Score: {score}/10", file=sys.stderr)
+    
+    return {
+        "swe_critique": response.content,
+        "swe_score": score
+    }
+
+
+def synthesizer_node(state: DocumentState) -> dict:
+    """
+    Synthesizer - aggregates all critics' feedback and provides prioritized guidance.
+    """
+    quiet = state.get('quiet', False)
+    
+    if not quiet:
+        print("\n[Synthesizer] Aggregating committee feedback...", file=sys.stderr, flush=True)
+    
+    # Gather all critic feedback
+    feedback_summary = f"""
+VENTURE CAPITALIST (Score: {state.get('vc_score', 'N/A')}/10):
+{state.get('vc_critique', 'No feedback')}
+
+LOGICAL FALLACY EXPERT (Score: {state.get('lf_score', 'N/A')}/10):
+{state.get('lf_critique', 'No feedback')}
+
+PRODUCT MANAGER (Score: {state.get('pm_score', 'N/A')}/10):
+{state.get('pm_critique', 'No feedback')}
+
+PRINCIPAL SWE (Score: {state.get('swe_score', 'N/A')}/10):
+{state.get('swe_critique', 'No feedback')}
+"""
+    
+    prompt = f"""Review the following feedback from 4 specialist critics and synthesize it into prioritized, actionable guidance:
+
+{feedback_summary}
+
+Extract the 3-5 most critical issues and present them in priority order."""
+    
+    response = llm.invoke([
+        SystemMessage(content=SYNTHESIZER_PROMPT),
+        HumanMessage(content=prompt)
+    ])
+    
+    # Calculate consensus
+    scores = [
+        state.get('vc_score', 0),
+        state.get('lf_score', 0),
+        state.get('pm_score', 0),
+        state.get('swe_score', 0)
+    ]
+    failing_critics = sum(1 for s in scores if s < 8)
+    passing_critics = 4 - failing_critics
+    
+    if not quiet:
+        print(f"[Synthesizer] Committee Vote: {passing_critics} passing, {failing_critics} failing", file=sys.stderr)
+        if failing_critics >= 2:
+            print(f"[Synthesizer] Majority consensus: Continue refinement", file=sys.stderr)
+        else:
+            print(f"[Synthesizer] Majority consensus: Quality threshold met! ✓", file=sys.stderr)
+    
+    return {
+        "synthesized_feedback": response.content,
+        "critique": response.content,  # For backward compatibility
+        "score": min(scores) if scores else 0  # Use lowest score for overall state
+    }
+
+
+# ============================================================================
+# LEGACY CRITIC NODE (kept for backward compatibility)
+# ============================================================================
 
 def critic_node(state: DocumentState) -> dict:
     """

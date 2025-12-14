@@ -164,7 +164,17 @@ Examples:
             "critique": None,
             "score": None,
             "revision_count": 0,
-            "quiet": args.quiet
+            "quiet": args.quiet,
+            # Specialist critic fields
+            "vc_critique": None,
+            "vc_score": None,
+            "lf_critique": None,
+            "lf_score": None,
+            "pm_critique": None,
+            "pm_score": None,
+            "swe_critique": None,
+            "swe_score": None,
+            "synthesized_feedback": None
         }
         
         # Run the workflow
